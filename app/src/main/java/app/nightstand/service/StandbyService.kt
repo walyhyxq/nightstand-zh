@@ -1,5 +1,7 @@
 package app.nightstand.service
 
+import app.nightstand.i18n.T
+
 import android.app.KeyguardManager
 import android.app.PendingIntent
 import android.app.Service
@@ -332,8 +334,8 @@ class StandbyService : Service() {
         )
         val notification = NotificationCompat.Builder(this, Notifications.CHANNEL_LAUNCH)
             .setSmallIcon(R.drawable.ic_stat_standby)
-            .setContentTitle("StandBy")
-            .setContentText("Tap to open the bedside clock")
+            .setContentTitle(T("StandBy"))
+            .setContentText(T("Tap to open the bedside clock"))
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -359,14 +361,14 @@ class StandbyService : Service() {
         )
         val notification = NotificationCompat.Builder(this, Notifications.CHANNEL_SERVICE)
             .setSmallIcon(R.drawable.ic_stat_standby)
-            .setContentTitle("StandBy is ready")
-            .setContentText("Charge your phone on its side, or on a wireless charger, to show the clock")
+            .setContentTitle(T("StandBy is ready"))
+            .setContentText(T("Charge your phone on its side, or on a wireless charger, to show the clock"))
             .setOngoing(true)
             .setShowWhen(false)
             .setPriority(NotificationCompat.PRIORITY_MIN)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setContentIntent(open)
-            .addAction(0, "Show now", show)
+            .addAction(0, T("Show now"), show)
             .build()
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
         try {
