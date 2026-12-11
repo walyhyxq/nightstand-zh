@@ -83,6 +83,27 @@ python3 tools/check-translations.py
 
 检查代码里每一个 `T("…")` 是否都能在 `zh.json` 里命中整句或正则规则，并验证正则能编译。当前结果：语言包 446 条整句 + 39 条规则，代码中 394 处 `T()`，未命中 0 处（5 条纯数字/时间区间由 NUMERIC 规则豁免）。
 
+## 签名
+
+仓库里的 Release 包用社区密钥签名，方便直接安装、互相升级：
+
+```bash
+JAVA_HOME=/path/to/jdk17 ./gradlew :app:assembleRelease
+```
+
+需要根目录有 `keystore.properties`（已被 `.gitignore` 排除）：
+
+```properties
+storeFile=keystore/nightstand-zh.jks
+storePassword=…
+keyAlias=nightstand-zh
+keyPassword=…
+```
+
+签名证书 SHA-256：`28:1F:9B:89:A0:EC:7E:05:B4:1D:49:5D:92:2F:67:61:18:50:62:68:4E:87:A7:10:4E:05:2A:7E:38:45:F2:44`
+
+自签的包只能用同一把钥匙升级，换钥匙就得先卸载。debug 包和 release 包的 `versionCode` 都是 27，两者互装需要先卸载旧的。
+
 ## 许可
 
 上游 MIT，本改版同样 MIT。上游的 `README.md`、`LICENSE` 原样保留。
