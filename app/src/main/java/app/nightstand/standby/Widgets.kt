@@ -361,23 +361,28 @@ internal fun rememberPhoto(uri: Uri?, maxDim: Int): State<ImageBitmap?> {
     }
 }
 
-internal fun durationText(ms: Long): String {
+/** "30 min", "2 hr", "1 hr 5 min" — English, so callers can translate a longer key as one string. */
+internal fun durationTextEn(ms: Long): String {
     val totalMin = ((ms + 59_999) / 60_000).coerceAtLeast(0)
     val h = totalMin / 60
     val m = totalMin % 60
     return when {
         h == 0L -> "$m min"
         m == 0L -> "$h hr"
-        else -> T("$h hr $m min")
+        else -> "$h hr $m min"
     }
 }
 
-private fun dayLabel(date: LocalDate, today: LocalDate): String = when (date) {
-    today -> T("Today")
-    today.plusDays(1) -> T("Tomorrow")
-    today.minusDays(1) -> T("Yesterday")
+internal fun durationText(ms: Long): String = T(durationTextEn(ms))
+
+private fun dayLabelEn(date: LocalDate, today: LocalDate): String = when (date) {
+    today -> "Today"
+    today.plusDays(1) -> "Tomorrow"
+    today.minusDays(1) -> "Yesterday"
     else -> date.format(pattern("EEEE"))
 }
+
+private fun dayLabel(date: LocalDate, today: LocalDate): String = T(dayLabelEn(date, today))
 
 private fun appLabel(ctx: Context, pkg: String): String = try {
     val pm = ctx.packageManager
@@ -758,7 +763,7 @@ private fun WeatherWidget(wc: WidgetContext) {
         Column(Modifier.fillMaxSize().padding(24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    w.place.ifBlank { T("Weather") }, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold,
+                    T(w.place.ifBlank { "Weather" }), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
                 )
                 if (wc.settings.weatherUseDeviceLocation) {
@@ -1108,8 +1113,7 @@ private fun BatteryWidget(wc: WidgetContext) {
         Spacer(Modifier.height(12.dp))
         Text(status, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
         if (b.charging && !b.full && fullAt > 0) {
-            val at = java.time.Instant.ofEpochMilli(fullAt).atZone(java.time.ZoneId.systemDefault()).toLocalTime()
-            val time = at.format(java.time.format.DateTimeFormatter.ofPattern(if (wc.h24) "HH:mm" else "h:mm a"))
+            val time = formatTimeOfDay(fullAt, wc.h24)
             Text(T("Full by $time"), color = Dim, fontSize = 15.sp)
         }
     }
@@ -1184,7 +1188,7 @@ private fun AlarmWidget(wc: WidgetContext) {
             }
             val nowMs = now.toInstant().toEpochMilli()
             Text(
-                T("${dayLabel(z.toLocalDate(), now.toLocalDate())} · in ${durationText(t - nowMs)}"),
+                T("${dayLabelEn(z.toLocalDate(), now.toLocalDate())} · in ${durationTextEn(t - nowMs)}"),
                 color = Dim, fontSize = 18.sp,
             )
             if (setBy != null) Text(setBy, color = Faint, fontSize = 15.sp, maxLines = 1)

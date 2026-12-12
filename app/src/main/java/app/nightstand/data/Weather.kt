@@ -151,7 +151,9 @@ object WeatherRepository {
         val manual = if (s.hasManualLocation) Place(s.weatherPlace, "", s.weatherLat, s.weatherLon) else null
         if (!s.weatherUseDeviceLocation || !Perms.location(context)) return manual
         val loc = deviceLocation(context) ?: return manual
-        val name = reverseGeocode(context, loc.latitude, loc.longitude) ?: T("My Location")
+        // Stored in English: the value is cached and shown by widgets, so translating it
+        // here would freeze the language it was fetched in.
+        val name = reverseGeocode(context, loc.latitude, loc.longitude) ?: "My Location"
         return Place(name, "", loc.latitude, loc.longitude)
     }
 

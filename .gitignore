@@ -19,3 +19,5 @@ keystore/
 # local build logs / backups
 build.log
 *.orig
+build-fix.log
+build-release.log

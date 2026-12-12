@@ -234,7 +234,7 @@ private fun ColorEditOverlay(face: ClockFace, settings: StandbySettings, onDone:
             .padding(BurnInBleed),
     ) {
         Text(
-            T("${face.label} clock"),
+            T("${face.labelEn} clock"),
             color = Color.White,
             fontSize = 20.sp,
             fontWeight = FontWeight.SemiBold,
@@ -513,7 +513,7 @@ fun WorldFace(accent: Color, h24: Boolean, settings: StandbySettings) {
     ) {
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
             Text(
-                (weather?.place?.takeIf { it.isNotBlank() } ?: T("Local time")).uppercase(),
+                (weather?.place?.takeIf { it.isNotBlank() }?.let { T(it) } ?: T("Local time")).uppercase(),
                 color = accent, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
@@ -834,8 +834,8 @@ fun SolarFace(h24: Boolean, font: ClockFont = ClockFont.CLASSIC) {
         times.alwaysUp -> T("The sun doesn't set today")
         times.alwaysDown -> T("The sun doesn't rise today")
         rise == null || set == null -> ""
-        sunUp -> T("${hoursMinutes(set - rise)} of daylight")
-        nowMs < rise -> T("Sunrise in ${hoursMinutes(rise - nowMs)}")
+        sunUp -> T("${hoursMinutesEn(set - rise)} of daylight")
+        nowMs < rise -> T("Sunrise in ${hoursMinutesEn(rise - nowMs)}")
         else -> ""
     }
     val textShadow = Shadow(Color.Black.copy(alpha = 0.28f), Offset(0f, 2f), blurRadius = 16f)
@@ -892,12 +892,15 @@ fun SolarFace(h24: Boolean, font: ClockFont = ClockFont.CLASSIC) {
     }
 }
 
-private fun hoursMinutes(ms: Long): String {
+/** "12h 30m", always English: used when building a longer key that [T] translates as a whole. */
+private fun hoursMinutesEn(ms: Long): String {
     val totalMin = (ms / 60_000).toInt()
     val hh = totalMin / 60
     val mm = totalMin % 60
-    return if (hh > 0) T("${hh}h ${mm}m") else T("${mm}m")
+    return if (hh > 0) "${hh}h ${mm}m" else "${mm}m"
 }
+
+private fun hoursMinutes(ms: Long): String = T(hoursMinutesEn(ms))
 
 /** A small half sun on a line, with an arrow up (sunrise) or down (sunset). */
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSunMark(leftCenter: Offset, size: Float, rising: Boolean) {

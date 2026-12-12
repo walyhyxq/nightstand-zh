@@ -102,9 +102,15 @@ object AlarmFeed {
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim()
             ?.takeIf { it.isNotEmpty() } ?: metricLabels(extras).firstOrNull().orEmpty()
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
-        val timerWords = listOf("timer", "time's up", "time’s up", "time is up", "计时", "定时", "时间到")
-        val isTimer = snooze == null &&
-            (addTime != null || timerWords.any { title.lowercase().contains(it) || text.lowercase().contains(it) })
+        // A timer's notification is titled exactly "Timer"/"计时"/"定时"; an alarm called
+        // "定时起床" must stay an alarm, so match the whole title and only fall back to the body.
+        val timerTitles = setOf("timer", "计时", "计时器", "定时", "定时器")
+        val timerNotes = listOf("time's up", "time’s up", "time is up", "时间到")
+        val isTimer = snooze == null && (
+            addTime != null ||
+                title.lowercase() in timerTitles ||
+                timerNotes.any { text.lowercase().contains(it) }
+            )
         // The clock apps title the notification "Alarm" or with its name; the name is what's worth showing.
         val label = when {
             n.visibility == Notification.VISIBILITY_SECRET -> ""

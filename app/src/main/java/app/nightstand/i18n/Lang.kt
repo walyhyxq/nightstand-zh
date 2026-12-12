@@ -26,7 +26,11 @@ class LangPack(
     fun translate(en: String): String? {
         exact[en]?.let { return it }
         for ((re, replacement) in rules) {
-            if (re.matches(en)) return re.replace(en, replacement)
+            // A pack is user-supplied JSON, so a rule can be malformed ("$9", trailing "\").
+            // A crash here would take the whole screen down; fall through to English instead.
+            if (!runCatching { re.matches(en) }.getOrDefault(false)) continue
+            val out = runCatching { re.replaceFirst(en, replacement) }.getOrNull()
+            if (out != null) return out
         }
         return null
     }
@@ -48,7 +52,12 @@ class LangPack(
                     val pair = arr.optJSONArray(i) ?: continue
                     val pattern = pair.optString(0)
                     if (pattern.isEmpty()) continue
-                    rules += Regex(pattern) to pair.optString(1)
+                    val re = runCatching { Regex(pattern) }.getOrNull() ?: continue
+                    val replacement = pair.optString(1)
+                    // Skip rules whose replacement can never apply: better a missing translation
+                    // than a rule that throws once the language is selected.
+                    if (badReplacement(re, replacement)) continue
+                    rules += re to replacement
                 }
             }
             return LangPack(
@@ -57,6 +66,46 @@ class LangPack(
                 exact = map,
                 rules = rules,
             )
+        }
+
+        /**
+         * True when [replacement] would throw when applied to [re]: a `$n` pointing past the
+         * pattern's group count, a bare `$`, or a trailing backslash.
+         */
+        fun badReplacement(re: Regex, replacement: String): Boolean {
+            val groups = runCatching { re.toPattern().matcher("").groupCount() }.getOrDefault(0)
+            var i = 0
+            while (i < replacement.length) {
+                when (replacement[i]) {
+                    '\\' -> {
+                        if (i + 1 >= replacement.length) return true
+                        i += 2
+                    }
+                    '$' -> {
+                        var j = i + 1
+                        if (j >= replacement.length) return true
+                        if (replacement[j] == '{') {
+                            val end = replacement.indexOf('}', j)
+                            if (end < 0) return true
+                            val num = replacement.substring(j + 1, end).toIntOrNull()
+                            if (num == null || num !in 0..groups) return true
+                            i = end + 1
+                        } else {
+                            var num = 0
+                            var any = false
+                            while (j < replacement.length && replacement[j].isDigit()) {
+                                num = num * 10 + (replacement[j] - '0')
+                                j++
+                                any = true
+                            }
+                            if (!any || num > groups) return true
+                            i = j
+                        }
+                    }
+                    else -> i++
+                }
+            }
+            return false
         }
 
         fun toJson(pack: LangPack): String {
@@ -125,8 +174,9 @@ object Lang {
     fun name(of: String): String = packs[of]?.name ?: of
 
     /** The locale used for dates, numbers and the system's own pickers. */
-    fun locale(): Locale = when (code) {
-        ZH -> Locale.SIMPLIFIED_CHINESE
+    fun locale(): Locale = when {
+        code == ZH -> Locale.SIMPLIFIED_CHINESE
+        packs.containsKey(code) -> Locale.forLanguageTag(code)
         else -> Locale.getDefault()
     }
 
@@ -186,18 +236,31 @@ object LanguagePacks {
             .sortedBy { it.name }
             .mapNotNull { f ->
                 runCatching { LangPack.parse(f.readText()) }.getOrNull()
-                    ?.takeIf { it.code.isNotBlank() && (it.exact.isNotEmpty() || it.rules.isNotEmpty()) }
+                    ?.takeIf {
+                        validCode(it.code) && (it.exact.isNotEmpty() || it.rules.isNotEmpty())
+                    }
             }
     } catch (_: Throwable) {
         emptyList()
     }
 
+    /** A pack code is also a file name, so it has to be a plain BCP-47-ish tag: ja, zh-Hant. */
+    fun validCode(code: String): Boolean =
+        Regex("^[A-Za-z]{2,8}(-[A-Za-z0-9]{2,8}){0,2}$").matches(code)
+
     fun install(ctx: Context, json: String): LangPack {
         val pack = LangPack.parse(json)
         require(pack.code.isNotBlank()) { "missing code" }
         require(pack.code != Lang.EN) { "English is built in" }
+        require(validCode(pack.code)) { "invalid language code" }
         if (pack.exact.isEmpty() && pack.rules.isEmpty()) error("empty language pack")
-        File(dir(ctx), "${pack.code}.json").writeText(json)
+        val dir = dir(ctx)
+        val file = File(dir, "${pack.code}.json")
+        // Belt and braces: even a code that passes the regex must land inside files/lang.
+        require(file.canonicalPath.startsWith(dir.canonicalPath + File.separator)) {
+            "invalid language code"
+        }
+        file.writeText(json)
         return pack
     }
 
@@ -235,8 +298,20 @@ object LanguagePacks {
         try {
             val code = conn.responseCode
             if (code !in 200..299) error("HTTP $code")
-            val bytes = conn.inputStream.use { it.readBytes() }
-            if (bytes.size > MAX_BYTES) error("too large")
+            // Stream the body so an oversized response is rejected without being buffered whole.
+            val bytes = conn.inputStream.use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val chunk = ByteArray(16 * 1024)
+                var total = 0
+                while (true) {
+                    val read = input.read(chunk)
+                    if (read < 0) break
+                    total += read
+                    if (total > MAX_BYTES) error("too large")
+                    out.write(chunk, 0, read)
+                }
+                out.toByteArray()
+            }
             return String(bytes, Charsets.UTF_8)
         } finally {
             conn.disconnect()

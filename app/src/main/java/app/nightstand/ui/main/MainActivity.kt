@@ -855,7 +855,7 @@ private fun PhotosCard(s: StandbySettings) {
                 TextButton(onClick = {
                     PickedPhotos.clear(ctx)
                     confirmClear = false
-                }) { Text(T("Clear")) }
+                }) { Text(T("Delete")) }
             },
             dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(T("Cancel")) } },
         )
@@ -890,7 +890,7 @@ private fun WeatherCard(
         ) { v -> SettingsStore.update { it.copy(disasterAlerts = v) } }
         val w = weather
         Hint(
-            if (w != null) "${w.place}: ${formatTemp(w.temperature)}, ${weatherLabel(w.code, w.isDay)}" else "No weather yet.",
+            if (w != null) "${T(w.place)}: ${formatTemp(w.temperature)}, ${weatherLabel(w.code, w.isDay)}" else T("No weather yet."),
             T("Refresh"),
             refresh,
         )
@@ -917,7 +917,7 @@ private fun UpdateBanner(state: AppUpdates.State) {
                 T("Allow Nightstand to install its updates: turn on \"Allow from this source\", then come back.")
             is AppUpdates.State.Installing -> T("Installing ${state.release.version}…") to
                 T("Tap Update (or Install) on Android's screen. Nightstand restarts by itself.")
-            is AppUpdates.State.Failed -> T("The update didn't finish") to state.message
+            is AppUpdates.State.Failed -> T("The update didn't finish") to T(state.message)
             else -> return@SettingsCard
         }
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
@@ -1144,7 +1144,7 @@ private fun SmartHomeCard(s: StandbySettings, open: (MainDialog) -> Unit) {
                 "Tuya / Smart Life: " + if (t.devices == 1) "1 device." else "${t.devices} devices.",
                 T("Keys"),
             ) { tuyaDialog = true }
-            is TuyaCloud.Status.Failed -> Hint(T("Tuya: ${t.message}"), T("Try again")) { TuyaCloud.refresh(force = true) }
+            is TuyaCloud.Status.Failed -> Hint(T("Tuya: ${T(t.message)}"), T("Try again")) { TuyaCloud.refresh(force = true) }
         }
         if (devices.isNotEmpty()) {
             SwitchRow(
@@ -1355,6 +1355,10 @@ private fun CityDialog(onPicked: (Place) -> Unit, onDismiss: () -> Unit) {
 private fun switchLanguage(ctx: Context, code: String) {
     Lang.set(ctx, code)
     Notifications.createChannels(ctx)
+    // The updater has a channel of its own; without this it keeps the previous language.
+    AppUpdates.createChannel(ctx)
+    // The ongoing watcher notification was built in the old language.
+    StandbyService.refreshNotification()
 }
 
 @Composable
@@ -1363,14 +1367,19 @@ private fun LanguageCard(open: (MainDialog) -> Unit) {
     val extras = Lang.packs.values.filter { it.code != Lang.EN && it.code != Lang.ZH }
     SettingsCard {
         ChoiceRow(
-            title = "Language",
+            title = T("Language"),
             options = listOf("简体中文", "English"),
-            selected = if (Lang.code == Lang.ZH) 0 else 1,
-            detail = "Switch straight away, no restart needed.",
+            // A downloaded pack is neither of the two choices, so show none of them as selected.
+            selected = when (Lang.code) {
+                Lang.ZH -> 0
+                Lang.EN -> 1
+                else -> -1
+            },
+            detail = T("Switch straight away, no restart needed."),
         ) { i -> switchLanguage(ctx, if (i == 0) Lang.ZH else Lang.EN) }
         ActionRow(
-            "More languages",
-            if (extras.isEmpty()) "Download others from the internet" else extras.joinToString("、") { it.name },
+            T("More languages"),
+            if (extras.isEmpty()) T("Download others from the internet") else extras.joinToString("、") { it.name },
         ) { open(MainDialog.LANGUAGE) }
     }
 }
@@ -1390,26 +1399,29 @@ private fun LanguageDialog(onDismiss: () -> Unit) {
         busy = true
         message = null
         entries = null
+        // Read the field once: it stays editable while the request runs, and the base URL used
+        // to resolve relative pack paths has to belong to the address that was actually fetched.
+        val target = url.trim()
         scope.launch {
             val res = runCatching {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    val text = LanguagePacks.fetch(url.trim())
-                    val base = url.trim().substringBeforeLast('/', "")
+                    val text = LanguagePacks.fetch(target)
+                    val base = target.substringBeforeLast('/', "")
                     LanguagePacks.parseCatalog(text, base)
                 }
             }
             busy = false
             res.onSuccess { list ->
                 entries = list.filter { it.code != Lang.EN }
-                if (list.isEmpty()) message = "Nothing found at that address."
-            }.onFailure { message = "Couldn't download the list. Check the link and try again." }
+                if (list.isEmpty()) message = T("Nothing found at that address.")
+            }.onFailure { message = T("Couldn't download the list. Check the link and try again.") }
         }
     }
 
     fun download(entry: LanguagePacks.Entry) {
         if (busy) return
         busy = true
-        message = "Downloading ${entry.name}…"
+        message = "${T("Downloading")} ${entry.name}…"
         scope.launch {
             val res = runCatching {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -1420,8 +1432,8 @@ private fun LanguageDialog(onDismiss: () -> Unit) {
             res.onSuccess { pack ->
                 Lang.refresh(ctx, pack)
                 switchLanguage(ctx, pack.code)
-                message = "${pack.name} is ready."
-            }.onFailure { message = "That language pack didn't work. It may be for a newer Nightstand." }
+                message = "${pack.name} ${T("is ready.")}"
+            }.onFailure { message = T("That language pack didn't work. It may be for a newer Nightstand.") }
         }
     }
 

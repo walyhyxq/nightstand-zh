@@ -57,6 +57,21 @@ class StandbyService : Service() {
         var running = false
             private set
 
+        /** The live watcher, so a language switch can redraw its notification in place. */
+        @Volatile
+        private var instance: StandbyService? = null
+
+        /** Re-posts the ongoing notification after the language changed. Safe to call anytime. */
+        fun refreshNotification() {
+            instance?.let { svc ->
+                try {
+                    svc.startInForeground()
+                } catch (t: Throwable) {
+                    Log.w(TAG, "Could not refresh the watcher notification", t)
+                }
+            }
+        }
+
         fun start(context: Context) {
             if (!SettingsStore.current.enabled) return
             try {
@@ -128,6 +143,7 @@ class StandbyService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
+        instance = this
         super.onCreate()
         running = true
         powerManager = getSystemService(PowerManager::class.java)
@@ -210,6 +226,7 @@ class StandbyService : Service() {
 
     override fun onDestroy() {
         running = false
+        if (instance === this) instance = null
         handler.removeCallbacksAndMessages(null)
         if (receiverRegistered) {
             try {

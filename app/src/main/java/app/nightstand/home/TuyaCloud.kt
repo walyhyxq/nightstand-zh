@@ -179,11 +179,11 @@ object TuyaCloud {
             try {
                 publish(fetchDevices(k))
             } catch (e: TuyaException) {
-                _status.value = Status.Failed(e.message ?: T("Tuya said no."))
+                _status.value = Status.Failed(e.message ?: "Tuya said no.")
             } catch (t: Throwable) {
                 Log.w(TAG, "update", t)
                 // Keep the last devices on screen; just note that the refresh failed.
-                if (_tiles.value.isEmpty()) _status.value = Status.Failed(T("Couldn't reach Tuya."))
+                if (_tiles.value.isEmpty()) _status.value = Status.Failed("Couldn't reach Tuya.")
             }
         }
     }

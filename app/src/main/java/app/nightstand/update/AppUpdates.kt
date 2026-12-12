@@ -112,7 +112,8 @@ object AppUpdates {
                     }
                 } catch (t: Throwable) {
                     Log.w(TAG, "check", t)
-                    if (force) _state.value = State.Failed(T("Couldn't reach GitHub. Check the internet connection and try again."))
+                    // Keep the stored message in English; the UI translates it when it is shown.
+                    if (force) _state.value = State.Failed("Couldn't reach GitHub. Check the internet connection and try again.")
                 }
             }
         }

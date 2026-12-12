@@ -25,6 +25,9 @@ enum class ClockFace(private val en: String) {
     FLOAT("Float");
 
     val label: String get() = T(en)
+
+    /** The English key, for callers that build a longer string and translate it in one go. */
+    val labelEn: String get() = en
 }
 
 /** Typefaces for the big time. The first three are the phone's own; the rest ship with the app (OFL). */
